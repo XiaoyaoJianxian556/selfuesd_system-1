@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="format-detection" content="telephone=no">
+<title>账号记录本</title>
+<style>
+:root{
+  --bg:#f2f4f7; --card:#fff; --line:#e2e6eb; --text:#1f2937;
+  --muted:#9aa4b2; --blue:#3b82f6; --blue-dark:#2563eb; --radius:12px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--text);font-size:16px;line-height:1.4;
+  padding-bottom:calc(96px + env(safe-area-inset-bottom));
+  -webkit-text-size-adjust:100%;
+}
+
+/* ===== 顶部 ===== */
+header{
+  position:sticky;top:0;z-index:20;background:#fff;
+  border-bottom:1px solid var(--line);
+  padding:calc(8px + env(safe-area-inset-top)) 10px 8px;
+}
+.head-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.title{font-size:16px;font-weight:700;letter-spacing:.5px;}
+.count{
+  display:inline-block;min-width:22px;padding:1px 7px;margin-left:6px;
+  font-size:12px;font-weight:600;color:#fff;background:var(--blue);
+  border-radius:999px;text-align:center;vertical-align:2px;
+}
+.tools{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px;}
+.tools::-webkit-scrollbar{display:none;}
+
+/* ===== 按钮 ===== */
+.btn{
+  flex:0 0 auto;font:inherit;font-size:14px;font-weight:600;
+  padding:9px 15px;border-radius:999px;border:1px solid var(--line);
+  background:#fff;color:var(--text);cursor:pointer;white-space:nowrap;
+  transition:transform .12s,background .15s;
+}
+.btn:active{transform:scale(.96);}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;}
+.btn.primary:active{background:var(--blue-dark);}
+
+/* ===== 列表 ===== */
+#list{padding:0 10px;}
+.card{
+  background:var(--card);border-radius:var(--radius);padding:8px;margin-top:8px;
+  box-shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.04);
+}
+.line{display:flex;align-items:center;gap:8px;}
+.line + .line{margin-top:8px;}
+.idx{
+  flex:0 0 auto;min-width:32px;text-align:right;font-weight:700;font-size:15px;
+  color:var(--blue);font-variant-numeric:tabular-nums;
+}
+.idx.empty{color:#c8cfd8;font-weight:400;}
+
+input[type=text]{
+  font:inherit;font-size:16px;width:100%;min-width:0;
+  padding:9px 10px;border:1px solid var(--line);border-radius:9px;
+  background:#f8fafc;color:var(--text);outline:none;transition:.15s;
+}
+input[type=text]::placeholder{color:#b6bec9;}
+input[type=text]:focus{background:#fff;border-color:var(--blue);box-shadow:0 0 0 3px rgba(59,130,246,.13);}
+.name{font-weight:600;}
+.line2 .req{flex:1 1 80px;}
+.line2 .reads{flex:0 0 72px;text-align:center;}
+.line2 .time{flex:0 0 106px;text-align:center;}
+.del{
+  flex:0 0 auto;width:32px;height:32px;display:flex;align-items:center;justify-content:center;
+  border:none;border-radius:50%;background:#f1f3f6;color:#9aa4b2;font-size:15px;cursor:pointer;
+  transition:.15s;
+}
+.del:active{background:#ffe4e4;color:#e5484d;}
+
+/* ===== 底部 ===== */
+.footer-tools{text-align:center;padding:18px 0 4px;}
+.btn.link{background:transparent;border:none;color:var(--muted);font-size:13px;font-weight:500;}
+.addbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:30;
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+  background:linear-gradient(to top,var(--bg) 55%,rgba(242,244,247,0));
+  pointer-events:none;
+}
+.addbar .btn{
+  pointer-events:auto;width:100%;padding:14px;font-size:16px;border-radius:14px;
+  box-shadow:0 6px 16px rgba(59,130,246,.3);
+}
+
+/* ===== 弹窗 ===== */
+.modal{
+  position:fixed;inset:0;z-index:50;background:rgba(15,23,42,.45);
+  display:none;align-items:center;justify-content:center;padding:16px;
+}
+.modal.show{display:flex;}
+.modal-box{
+  width:100%;max-width:520px;max-height:85vh;overflow:auto;
+  background:#fff;border-radius:16px;padding:16px;
+  animation:pop .18s ease-out;
+}
+@keyframes pop{from{transform:scale(.96);opacity:.5}to{transform:scale(1);opacity:1}}
+.modal-box h2{font-size:16px;margin:0 0 6px;}
+.hint{font-size:13px;color:var(--muted);margin:0 0 10px;line-height:1.55;}
+.modal textarea{
+  width:100%;min-height:180px;font-size:15px;line-height:1.6;
+  padding:10px;border:1px solid var(--line);border-radius:10px;
+  background:#f8fafc;outline:none;resize:vertical;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color:var(--text);
+}
+.modal textarea:focus{background:#fff;border-color:var(--blue);}
+.modal-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+.modal-actions .btn{flex:1 1 auto;min-width:96px;text-align:center;}
+
+/* ===== 提示条 ===== */
+.toast{
+  position:fixed;left:50%;bottom:calc(112px + env(safe-area-inset-bottom));
+  transform:translate(-50%,10px);background:rgba(17,24,39,.9);color:#fff;
+  font-size:14px;padding:9px 18px;border-radius:999px;white-space:nowrap;
+  opacity:0;pointer-events:none;transition:.25s;z-index:100;max-width:90vw;
+  overflow:hidden;text-overflow:ellipsis;
+}
+.toast.show{opacity:1;transform:translate(-50%,0);}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="head-top">
+    <div class="title">账号记录本<span class="count" id="count">0</span></div>
+  </div>
+  <div class="tools">
+    <button class="btn" id="btnExport">导出账号名</button>
+    <button class="btn" id="btnImport">导入账号名</button>
+    <button class="btn primary" id="btnCopyAll">复制全部信息</button>
+  </div>
+</header>
+
+<main id="list"></main>
+
+<div class="footer-tools">
+  <button class="btn link" id="btnClear">清空全部</button>
+</div>
+
+<div class="addbar">
+  <button class="btn primary" id="btnAdd">＋ 添加账号</button>
+</div>
+
+<!-- 导出弹窗 -->
+<div class="modal" id="modalExport">
+  <div class="modal-box">
+    <h2>导出账号名</h2>
+    <p class="hint">只包含「序号 + 账号名」，可直接复制，或下载为 .txt 文件（安卓手机保存在「下载」文件夹，用文件管理器就能找到）。</p>
+    <textarea id="exportText" readonly></textarea>
+    <div class="modal-actions">
+      <button class="btn primary" id="btnCopyExport">复制</button>
+      <button class="btn" id="btnDownload">下载 .txt</button>
+      <button class="btn" data-close>关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 导入弹窗 -->
+<div class="modal" id="modalImport">
+  <div class="modal-box">
+    <h2>导入账号名</h2>
+    <p class="hint">把名单粘贴到下面（每行一个，带不带「1.」这样的序号都可以），或选择一个 .txt 文件。</p>
+    <textarea id="importText" placeholder="1. 小A&#10;2. 小B&#10;3. 小C"></textarea>
+    <input type="file" id="fileInput" accept=".txt,text/plain" hidden>
+    <div class="modal-actions">
+      <button class="btn" id="btnPickFile">选择 txt 文件</button>
+      <button class="btn primary" id="btnImportAppend">追加导入</button>
+      <button class="btn" id="btnImportReplace">替换导入</button>
+      <button class="btn" data-close>关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'account_list_v1';
+  var listEl  = document.getElementById('list');
+  var countEl = document.getElementById('count');
+  var modalExport = document.getElementById('modalExport');
+  var modalImport = document.getElementById('modalImport');
+  var exportText  = document.getElementById('exportText');
+  var importText  = document.getElementById('importText');
+  var fileInput   = document.getElementById('fileInput');
+
+  /* ============ 工具函数 ============ */
+
+  // 时间统一成 xhxxmin
+  function formatTime(v) {
+    if (!v) return '';
+    var s = String(v).replace(/\s+/g, '');
+    var m = s.match(/^(\d{1,3})h(\d{1,2})?(min|m|分)?$/i);
+    if (m) {
+      return m[1] + 'h' + (m[2] || '0').padStart(2, '0') + 'min';
+    }
+    return String(v).trim();
+  }
+
+  var toastTimer;
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
+  }
+
+  function copyText(text) {
+    if (!text) { toast('没有可复制的内容'); return; }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(
+        function () { toast('已复制到剪贴板'); },
+        fallback
+      );
+    } else {
+      fallback();
+    }
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      toast(ok ? '已复制到剪贴板' : '复制失败，请手动长按选择');
+    }
+  }
+
+  function download(filename, text) {
+    var blob = new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+
+  function openModal(m)  { m.classList.add('show'); }
+  function closeModal(m) { m.classList.remove('show'); }
+
+  /* ============ 行的创建 / 编号 / 收集 ============ */
+
+  function createCard(data) {
+    data = data || {};
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML =
+      '<div class="line">' +
+        '<span class="idx empty">·</span>' +
+        '<input class="name" type="text" placeholder="账号名" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+        '<button type="button" class="del" aria-label="删除">✕</button>' +
+      '</div>' +
+      '<div class="line line2">' +
+        '<input class="req" type="text" placeholder="特殊要求" autocomplete="off">' +
+        '<input class="reads" type="text" inputmode="numeric" placeholder="阅读数" autocomplete="off">' +
+        '<input class="time" type="text" placeholder="0h00min" autocomplete="off">' +
+      '</div>';
+    card.querySelector('.name').value  = data.name  || '';
+    card.querySelector('.req').value   = data.req   || '';
+    card.querySelector('.reads').value = data.reads || '';
+    card.querySelector('.time').value  = data.time  || '';
+    return card;
+  }
+
+  function addRow(data, focus) {
+    var card = createCard(data);
+    listEl.appendChild(card);
+    renumber();
+    if (focus) {
+      var input = card.querySelector('.name');
+      input.scrollIntoView({ block: 'center' });
+      setTimeout(function () { input.focus(); }, 60);
+    }
+    return card;
+  }
+
+  // 只给「有账号名」的行编号，空行不占号
+  function renumber() {
+    var n = 0;
+    Array.prototype.forEach.call(listEl.querySelectorAll('.card'), function (card) {
+      var name = card.querySelector('.name').value.trim();
+      var idx  = card.querySelector('.idx');
+      if (name) {
+        n++;
+        idx.textContent = n + '.';
+        idx.classList.remove('empty');
+      } else {
+        idx.textContent = '·';
+        idx.classList.add('empty');
+      }
+    });
+    countEl.textContent = n;
+  }
+
+  function collect() {
+    var rows = [];
+    Array.prototype.forEach.call(listEl.querySelectorAll('.card'), function (card) {
+      rows.push({
+        name:  card.querySelector('.name').value.trim(),
+        req:   card.querySelector('.req').value.trim(),
+        reads: card.querySelector('.reads').value.trim(),
+        time:  card.querySelector('.time').value.trim()
+      });
+    });
+    return rows;
+  }
+
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(collect())); } catch (e) {}
+  }
+
+  function load() {
+    var data = null;
+    try { data = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (e) {}
+    listEl.innerHTML = '';
+    if (Array.isArray(data) && data.length) {
+      data.forEach(function (d) { listEl.appendChild(createCard(d)); });
+    } else {
+      listEl.appendChild(createCard());
+    }
+    renumber();
+  }
+
+  /* ============ 文本生成 ============ */
+
+  // 只保留 序号 + 账号名
+  function buildNameListText() {
+    return collect()
+      .filter(function (r) { return r.name; })
+      .map(function (r, i) { return (i + 1) + '. ' + r.name; })
+      .join('\n');
+  }
+
+  // 完整信息
+  function buildFullText() {
+    var rows = collect().filter(function (r) { return r.name; });
+    if (!rows.length) return '';
+    var out = ['编号  账号  备注  阅读数  阅读时间'];
+    rows.forEach(function (r, i) {
+      var line = (i + 1) + '. ' + r.name + '  ' + (r.req || '') +
+                 '  ' + (r.reads || '') + '  ' + (r.time || '');
+      out.push(line.replace(/\s+$/, ''));
+    });
+    return out.join('\n');
+  }
+
+  function parseNames(text) {
+    return String(text).split(/\r?\n/)
+      .map(function (l) { return l.trim(); })
+      .filter(Boolean)
+      .map(function (l) {
+        return l
+          .replace(/^\d+\s*[.、．,，:：)）\]】]\s*/, '')  // 1. / 1、 / 1) …
+          .replace(/^\d+\s+/, '')                        // 1 空格 小A
+          .trim();
+      })
+      .filter(Boolean);
+  }
+
+  /* ============ 事件绑定 ============ */
+
+  // 输入 → 重排编号 + 保存
+  listEl.addEventListener('input', function (e) {
+    if (e.target.tagName === 'INPUT') {
+      renumber();
+      save();
+    }
+  });
+
+  // 时间框失焦自动补全 min（blur 不冒泡，用捕获）
+  listEl.addEventListener('blur', function (e) {
+    if (e.target.classList && e.target.classList.contains('time')) {
+      var v = formatTime(e.target.value);
+      if (v !== e.target.value) {
+        e.target.value = v;
+        save();
+      }
+    }
+  }, true);
+
+  // 删除
+  listEl.addEventListener('click', function (e) {
+    var del = e.target.closest ? e.target.closest('.del') : null;
+    if (!del) return;
+    var card = del.closest('.card');
+    if (card) card.remove();
+    if (!listEl.querySelector('.card')) listEl.appendChild(createCard());
+    renumber();
+    save();
+  });
+
+  // 添加账号
+  document.getElementById('btnAdd').addEventListener('click', function () {
+    addRow({}, true);
+    save();
+  });
+
+  // 清空
+  document.getElementById('btnClear').addEventListener('click', function () {
+    if (!confirm('确定要清空全部记录吗？此操作不可恢复。')) return;
+    listEl.innerHTML = '';
+    listEl.appendChild(createCard());
+    renumber();
+    save();
+    toast('已清空');
+  });
+
+  // 复制全部信息
+  document.getElementById('btnCopyAll').addEventListener('click', function () {
+    var text = buildFullText();
+    if (!text) { toast('还没有填写任何账号'); return; }
+    copyText(text);
+  });
+
+  // 导出
+  document.getElementById('btnExport').addEventListener('click', function () {
+    var text = buildNameListText();
+    if (!text) { toast('还没有可导出的账号'); return; }
+    exportText.value = text;
+    openModal(modalExport);
+  });
+
+  document.getElementById('btnCopyExport').addEventListener('click', function () {
+    copyText(exportText.value);
+  });
+
+  document.getElementById('btnDownload').addEventListener('click', function () {
+    var text = exportText.value || buildNameListText();
+    if (!text) { toast('没有内容'); return; }
+    var d = new Date();
+    var stamp = '' + d.getFullYear() +
+      String(d.getMonth() + 1).padStart(2, '0') +
+      String(d.getDate()).padStart(2, '0');
+    download('账号名列表_' + stamp + '.txt', text);
+    toast('已下载到「下载」文件夹');
+  });
+
+  // 导入
+  document.getElementById('btnImport').addEventListener('click', function () {
+    importText.value = '';
+    openModal(modalImport);
+  });
+
+  document.getElementById('btnPickFile').addEventListener('click', function () {
+    fileInput.click();
+  });
+
+  fileInput.addEventListener('change', function () {
+    var f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      importText.value = String(reader.result || '');
+      toast('文件已读取，点「追加导入」或「替换导入」');
+    };
+    reader.readAsText(f, 'utf-8');
+    fileInput.value = '';
+  });
+
+  function doImport(names, replace) {
+    if (!names.length) { toast('没有解析到账号名'); return; }
+    if (replace) {
+      listEl.innerHTML = '';
+    } else {
+      // 追加前先去掉末尾的空行
+      var cards = Array.prototype.slice.call(listEl.querySelectorAll('.card'));
+      for (var i = cards.length - 1; i >= 0; i--) {
+        if (!cards[i].querySelector('.name').value.trim()) cards[i].remove();
+        else break;
+      }
+    }
+    names.forEach(function (n) { listEl.appendChild(createCard({ name: n })); });
+    renumber();
+    save();
+    closeModal(modalImport);
+    toast('已导入 ' + names.length + ' 个账号');
+  }
+
+  document.getElementById('btnImportAppend').addEventListener('click', function () {
+    doImport(parseNames(importText.value), false);
+  });
+
+  document.getElementById('btnImportReplace').addEventListener('click', function () {
+    if (!confirm('替换导入会清空当前列表，确定吗？')) return;
+    doImport(parseNames(importText.value), true);
+  });
+
+  // 弹窗关闭
+  Array.prototype.forEach.call(document.querySelectorAll('.modal'), function (m) {
+    m.addEventListener('click', function (e) {
+      if (e.target === m || e.target.hasAttribute('data-close')) closeModal(m);
+    });
+  });
+
+  /* ============ 启动 ============ */
+  load();
+})();
+</script>
+</body>
+</html>
