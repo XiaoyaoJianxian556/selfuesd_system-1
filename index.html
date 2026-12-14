@@ -186,8 +186,8 @@ body.is-dragging .card{cursor:grabbing;}
 <div class="modal" id="modalImport">
   <div class="modal-box">
     <h2>导入账号名</h2>
-    <p class="hint">把名单粘贴到下面（每行一个，带不带「1.」这样的序号都可以），或选择一个 .txt 文件。</p>
-    <textarea id="importText" placeholder="1. 小A&#10;2. 小B&#10;3. 小C"></textarea>
+    <p class="hint">支持三种内容：① 每行一个账号名；② 带「1.」序号的名单；③ 直接粘贴「复制全部信息」生成的完整表格（会自动跳过抬头，并还原阅读数和时间）。</p>
+    <textarea id="importText" placeholder="1. 小A&#10;2. 小B&#10;3. 小C&#10;&#10;或粘贴：&#10;编号  账号  阅读数  时间&#10;1. 小A  3  09:30"></textarea>
     <input type="file" id="fileInput" accept=".txt,text/plain" hidden>
     <div class="modal-actions">
       <button class="btn" id="btnPickFile">选择 txt 文件</button>
@@ -376,17 +376,87 @@ body.is-dragging .card{cursor:grabbing;}
     return out.join('\n');
   }
 
-  function parseNames(text) {
-    return String(text).split(/\r?\n/)
+  /* ============ 智能导入解析 ============ */
+
+  // 解析导入文本，返回 [{name, reads, time}]
+  // 兼容：纯账号名列表 / 带序号名单 / 「复制全部信息」的完整表格
+  function parseImportRows(text) {
+    var lines = String(text).split(/\r?\n/)
       .map(function (l) { return l.trim(); })
-      .filter(Boolean)
-      .map(function (l) {
-        return l
-          .replace(/^\d+\s*[.、．,，:：)）\]】]\s*/, '')
-          .replace(/^\d+\s+/, '')
-          .trim();
-      })
       .filter(Boolean);
+
+    var rows = [];
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+
+      // 跳过抬头行（编号/账号/阅读数/时间 这些列名）
+      if (/编号|序号/.test(line) && /账号|帐户|账户|用户名/.test(line)) continue;
+      if (/阅读数/.test(line) && /时间/.test(line)) continue;
+
+      // 去掉行首序号：1. / 1、/ 1) / 1
+      line = line
+        .replace(/^\d+\s*[.、．,，:：)）\]】]\s*/, '')
+        .replace(/^\d+\s+/, '')
+        .trim();
+      if (!line) continue;
+
+      var row = { name: '', reads: '', time: '' };
+
+      // 含 tab 或连续 2 个以上空格 → 按多列尝试解析
+      var isMulti = /\t/.test(line) || /\s{2,}/.test(line);
+
+      if (isMulti) {
+        var parts = line.split(/\t+|\s{2,}/)
+          .map(function (s) { return s.trim(); })
+          .filter(Boolean);
+
+        if (parts.length > 1) {
+          row.name = parts[0];
+          var extra = [];
+          var recognized = false;
+
+          for (var j = 1; j < parts.length; j++) {
+            var p = parts[j];
+
+            // 时间 x:x 或 x：x → 还原成 4 位数字
+            var tm = p.match(/^(\d{1,2})[:：](\d{1,2})$/);
+            if (tm && !row.time) {
+              row.time = String(tm[1]).padStart(2, '0') + String(tm[2]).padStart(2, '0');
+              recognized = true;
+              continue;
+            }
+            // 4 位纯数字优先当时间
+            if (/^\d{4}$/.test(p) && !row.time) {
+              row.time = p;
+              recognized = true;
+              continue;
+            }
+            // 其余纯数字当阅读数
+            if (/^\d+$/.test(p) && !row.reads) {
+              row.reads = p;
+              recognized = true;
+              continue;
+            }
+            extra.push(p);
+          }
+
+          // 如果一个可识别的字段都没有，说明双空格只是账号名的一部分
+          if (!recognized) {
+            row.name = line;
+          } else if (extra.length) {
+            // 无法识别的内容并回账号名
+            row.name += ' ' + extra.join(' ');
+          }
+        } else {
+          row.name = parts[0] || line;
+        }
+      } else {
+        row.name = line;
+      }
+
+      if (row.name) rows.push(row);
+    }
+    return rows;
   }
 
   /* ============ 长按拖动排序 ============ */
@@ -619,8 +689,8 @@ body.is-dragging .card{cursor:grabbing;}
     fileInput.value = '';
   });
 
-  function doImport(names, replace) {
-    if (!names.length) { toast('没有解析到账号名'); return; }
+  function doImport(rows, replace) {
+    if (!rows.length) { toast('没有解析到账号名'); return; }
     if (replace) {
       listEl.innerHTML = '';
     } else {
@@ -630,20 +700,22 @@ body.is-dragging .card{cursor:grabbing;}
         else break;
       }
     }
-    names.forEach(function (n) { listEl.appendChild(createCard({ name: n })); });
+    rows.forEach(function (r) {
+      listEl.appendChild(createCard({ name: r.name, reads: r.reads, time: r.time }));
+    });
     renumber();
     save();
     closeModal(modalImport);
-    toast('已导入 ' + names.length + ' 个账号');
+    toast('已导入 ' + rows.length + ' 个账号');
   }
 
   document.getElementById('btnImportAppend').addEventListener('click', function () {
-    doImport(parseNames(importText.value), false);
+    doImport(parseImportRows(importText.value), false);
   });
 
   document.getElementById('btnImportReplace').addEventListener('click', function () {
     if (!confirm('替换导入会清空当前列表，确定吗？')) return;
-    doImport(parseNames(importText.value), true);
+    doImport(parseImportRows(importText.value), true);
   });
 
   // 弹窗关闭
